@@ -18,7 +18,8 @@ También puedes copiar todo el contenido de `comando.txt` y pegarlo directamente
 
 ## Qué incluye
 
-- **Personaje:** modelos del juego y **Shrek** con las animaciones del juego y sincronización en salas con otros usuarios del mod.
+- **Personaje:** modelos del juego, **Shrek** y **Abelardo** con las animaciones del juego y sincronización en salas con otros usuarios del mod.
+- **Personajes por GLB:** cualquier `.glb` subido a la raíz del repo aparece automáticamente en la lista. Se adaptan al rig de 17 huesos del juego los GLB con rig Mixamo (`mixamorig:Hips`, etc.) o ValveBiped; también acepta GLB ya adaptados al rig del juego. El nombre del archivo define el nombre visible.
 - **Armas:** dar todas las armas, munición, chaleco, dinero y munición infinita; equipar desde el menú.
 - **Vehículos:** selector con todos los carros, motos y bicicletas del catálogo; carros con color y placa, y preview 3D para todos.
 - **Previews 3D** de personaje, vehículos y armas (canvas WebGL propio del menú).
@@ -35,6 +36,7 @@ También puedes copiar todo el contenido de `comando.txt` y pegarlo directamente
 
 - `bogoMod.js`: código fuente del mod.
 - `bogoMod.min.js` / `comando.txt`: versión minificada de una línea para pegar en consola.
-- `shrek_rig.glb`: modelo de Shrek adaptado en el navegador al rig de 17 huesos del juego.
+- `shrek_rig.glb`: modelo de Shrek (el mod lo adapta en el navegador al rig de 17 huesos del juego).
+- `abelardo.glb`: modelo de Abelardo ya adaptado al rig y animaciones del juego.
 
-Créditos del modelo original: *Shrek Rig* de Neatcity (Sketchfab, CC BY 4.0).
+Créditos del modelo original de Shrek: *Shrek Rig* de Neatcity (Sketchfab, CC BY 4.0).

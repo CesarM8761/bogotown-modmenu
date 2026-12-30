@@ -21,8 +21,39 @@
   const { protagonista, PERSONA } = protM
   const { autoReal } = autosM
   const { armaReal } = armasM
-  const REPO_URL = 'https://cdn.jsdelivr.net/gh/CesarM8761/bogotown-modmenu@main/'
-  const SHREK_URLS = [REPO_URL + 'shrek_rig.glb', 'https://raw.githubusercontent.com/CesarM8761/bogotown-modmenu/main/shrek_rig.glb']
+  const REPO = 'CesarM8761/bogotown-modmenu'
+  const REPO_CDN = 'https://cdn.jsdelivr.net/gh/' + REPO + '@main/'
+  const REPO_RAW = 'https://raw.githubusercontent.com/' + REPO + '/main/'
+  const SKINS_GLB = new Map()
+  const NOMBRES_ARCHIVO = { shrek: 'Shrek', abelardo: 'Abelardo' }
+  function claveArchivoGLB(nombre) {
+    const base = nombre.replace(/\.glb$/i, ''), low = base.toLowerCase()
+    if (/^shrek/.test(low)) return 'shrek'
+    if (/^abelardo/.test(low)) return 'abelardo'
+    return low.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'glb'
+  }
+  function registrarGLB(nombre) {
+    const key = claveArchivoGLB(nombre)
+    if (SKINS_GLB.has(key)) return key
+    const base = nombre.replace(/\.glb$/i, '')
+    const nombreBonito = NOMBRES_ARCHIVO[key] || base.replace(/[_\-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+    SKINS_GLB.set(key, {
+      archivo: nombre, nombre: nombreBonito,
+      urls: [REPO_CDN + encodeURIComponent(nombre), REPO_RAW + encodeURIComponent(nombre)]
+    })
+    return key
+  }
+  for (const f of ['shrek_rig.glb', 'abelardo.glb']) registrarGLB(f)
+  // Cualquier .glb subido a la raíz del repo aparece como personaje automáticamente.
+  try {
+    const ctl = new AbortController(), lim = setTimeout(() => ctl.abort(), 1800)
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/', { signal: ctl.signal })
+    clearTimeout(lim)
+    if (r.ok) {
+      const lista = await r.json()
+      if (Array.isArray(lista)) for (const it of lista) if (it && it.type === 'file' && /\.glb$/i.test(it.name || '')) registrarGLB(it.name)
+    }
+  } catch {}
 
   // Espera a que el juego haya terminado de cargar antes de tocar nada.
   async function listo() {
@@ -52,17 +83,18 @@
     mujer11: 'Mujer (casual 4)', mujer08: 'Mujer (casual 5)', mujer05: 'Mujer (formal)',
     mujer09: 'Mujer (formal 2)', mujer68: 'Mujer (formal 3)', oficina06: 'Oficina (camisa blanca)',
     oficina05: 'Oficina (traje negro)', oficinaf04: 'Oficina (mujer 1)', oficinaf01: 'Oficina (mujer 2)',
-    policia01: 'Policía', shrek: 'Shrek'
+    policia01: 'Policía'
   }
+  for (const [k, v] of SKINS_GLB) NOMBRES[k] = v.nombre
   const MODELOS = [...new Set([
     ...(realistas.length ? realistas.map(r => r[0]) : ['casual-man', 'casual-woman', 'business-man', 'business-woman']),
-    'policia01', 'shrek'
+    'policia01', ...SKINS_GLB.keys()
   ])]
   // Cuerpos que el ropero del juego aún no conoce: se añaden al catálogo en memoria.
-  for (const id of MODELOS) if (id !== 'shrek' && !PINTAS.some(q => q.id === id)) PINTAS.push({ id, nombre: NOMBRES[id] || id, precio: 0 })
+  for (const id of MODELOS) if (!SKINS_GLB.has(id) && !PINTAS.some(q => q.id === id)) PINTAS.push({ id, nombre: NOMBRES[id] || id, precio: 0 })
 
   function aplicarModelo(id) {
-    if (!MODELOS.includes(id) || id === 'shrek') return 'Modelo desconocido'
+    if (!MODELOS.includes(id) || SKINS_GLB.has(id)) return 'Modelo desconocido'
     const setItem = Storage.prototype.setItem
     const pagar = arsenal.pagar
     const plata = Object.getOwnPropertyDescriptor(arsenal, 'plata')
@@ -93,9 +125,9 @@
     return null
   }
 
-  // ---- Shrek: GLB público adaptado al rig y animaciones del juego ----
-  let activoGLB = null // null | 'shrek'
-  const modelosGLB = new Map()   // 'shrek' -> { estado, tipo, clave, promesa }
+  // ---- Personajes GLB del repo adaptados al rig y animaciones del juego ----
+  let activoGLB = null // null | clave de SKINS_GLB
+  const modelosGLB = new Map()   // clave -> { estado, tipo, clave, promesa }
   const glbFallidos = new Set()
 
   // ---- Estado de ataque/arma del jugador local (para las animaciones del avatar GLB) ----
@@ -209,7 +241,7 @@
       ['Idle', 'Walk'].every(n => (j.animations || []).some(a => a.name === n))
   }
   function tieneRigHumanoideJSON(j) {
-    return !!j?.nodes?.some(n => /Bip01_Pelvis|ValveBiped/.test(n.name || '')) && !!j.skins?.[0]
+    return !!j?.nodes?.some(n => /Bip01_Pelvis|ValveBiped|mixamorig:Hips/i.test(n.name || '')) && !!j.skins?.[0]
   }
   function registrarPersonaMod(buf) {
     const clave = 'modglb' + (++personaModSeq)
@@ -217,7 +249,7 @@
     personaMods.set(url, buf)
     return clave
   }
-  function convertirGLBJuego(bufFuente, bufPlantilla) {
+﻿  function convertirGLBJuego(bufFuente, bufPlantilla) {
     const { Matrix4, Vector3, Quaternion } = T
     const src = parseGLB(bufFuente), tmp = parseGLB(bufPlantilla)
     const j = src.json, bin = src.bin
@@ -249,19 +281,27 @@
     function mundo(i) { if (worldCache.has(i)) return worldCache.get(i); let m = local(nodos[i]); if (padres[i] !== undefined) m = mundo(padres[i]).clone().multiply(m); worldCache.set(i, m); return m }
     const skin = j.skins[0], jointsNodo = skin.joints
     const ibm = leerAcc(j, bin, skin.inverseBindMatrices).arr
-    const jointWorld = jointsNodo.map(ni => mundo(ni).clone())
-    const normNombre = n => (n || '').replace(/_\d+$/, '')
-    const idxPorNombre = re => jointsNodo.findIndex(ni => re.test(normNombre(nodos[ni]?.name)))
-    const posJ = (k, ws = jointWorld) => new Vector3().setFromMatrixPosition(ws[k])
-    const iL = { up: idxPorNombre(/Bip01_L_UpperArm$/), el: idxPorNombre(/Bip01_L_Forearm$/), wr: idxPorNombre(/Bip01_L_Hand$/) }
-    const iR = { up: idxPorNombre(/Bip01_R_UpperArm$/), el: idxPorNombre(/Bip01_R_Forearm$/), wr: idxPorNombre(/Bip01_R_Hand$/) }
-    const idxPel = idxPorNombre(/Bip01_Pelvis$/), idxSp2 = idxPorNombre(/Bip01_Spine2$/), idxNeck = idxPorNombre(/Bip01_Neck1$/), idxHead = idxPorNombre(/Bip01_Head1$/)
-    const idxThL = idxPorNombre(/Bip01_L_Thigh$/), idxCaL = idxPorNombre(/Bip01_L_Calf$/), idxFtL = idxPorNombre(/Bip01_L_Foot$/), idxThR = idxPorNombre(/Bip01_R_Thigh$/), idxCaR = idxPorNombre(/Bip01_R_Calf$/), idxFtR = idxPorNombre(/Bip01_R_Foot$/)
+    const normNombre = n => (n || '').replace(/^mixamorig:/i, '').replace(/_\d+$/, '')
+    const idx = re => jointsNodo.findIndex(ni => re.test(normNombre(nodos[ni]?.name)))
+    const jointWorldInicial = jointsNodo.map(ni => mundo(ni).clone())
+    const posJ = (k, ws = jointWorldInicial) => new Vector3().setFromMatrixPosition(ws[k])
+    const iL = { up: idx(/Bip01_L_UpperArm$|^LeftArm$/), el: idx(/Bip01_L_Forearm$|^LeftForeArm$/), wr: idx(/Bip01_L_Hand$|^LeftHand$/) }
+    const iR = { up: idx(/Bip01_R_UpperArm$|^RightArm$/), el: idx(/Bip01_R_Forearm$|^RightForeArm$/), wr: idx(/Bip01_R_Hand$|^RightHand$/) }
+    const idxPel = idx(/Bip01_Pelvis$|^Hips$/), idxSp2 = idx(/Bip01_Spine2$|^Spine2$/), idxNeck = idx(/Bip01_Neck1$|^Neck$/), idxHead = idx(/Bip01_Head1$|^Head$/)
+    const idxThL = idx(/Bip01_L_Thigh$|^LeftUpLeg$/), idxCaL = idx(/Bip01_L_Calf$|^LeftLeg$/), idxFtL = idx(/Bip01_L_Foot$|^LeftFoot$/), idxThR = idx(/Bip01_R_Thigh$|^RightUpLeg$/), idxCaR = idx(/Bip01_R_Calf$|^RightLeg$/), idxFtR = idx(/Bip01_R_Foot$|^RightFoot$/)
+    const idxToeL = idx(/Bip01_L_Toe0$|^LeftToeBase$/), idxToeR = idx(/Bip01_R_Toe0$|^RightToeBase$/)
     if ([iL.up, iL.el, iL.wr, iR.up, iR.el, iR.wr, idxPel, idxSp2, idxNeck, idxHead, idxThL, idxCaL, idxFtL, idxThR, idxCaR, idxFtR].some(v => v < 0))
       throw Error('el rig no tiene los huesos humanos esperados')
+    // Orientar el modelo hacia +Z usando la dirección media de los pies a los dedos.
+    let theta = 0, sx = 0, sz = 0, nf = 0
+    if (idxFtL >= 0 && idxToeL >= 0) { const f = posJ(idxToeL).sub(posJ(idxFtL)); sx += f.x; sz += f.z; nf++ }
+    if (idxFtR >= 0 && idxToeR >= 0) { const f = posJ(idxToeR).sub(posJ(idxFtR)); sx += f.x; sz += f.z; nf++ }
+    if (nf) theta = Math.atan2(-sx, sz)
+    let jointWorld = jointWorldInicial
+    if (Math.abs(theta) > .02) { const Ry = new Matrix4().makeRotationY(theta); jointWorld = jointWorldInicial.map(w => Ry.clone().multiply(w)) }
     const posedWorld = jointWorld.map(w => w.clone())
     function rotarBrazo(i, target) {
-      const sh = posJ(i.up), el = posJ(i.el), vx = el.x - sh.x, vy = el.y - sh.y
+      const sh = posJ(i.up, jointWorld), el = posJ(i.el, jointWorld), vx = el.x - sh.x, vy = el.y - sh.y
       const ang = Math.atan2(vx * target[1] - vy * target[0], vx * target[0] + vy * target[1])
       const R = new Matrix4().makeTranslation(sh.x, sh.y, sh.z).multiply(new Matrix4().makeRotationZ(ang)).multiply(new Matrix4().makeTranslation(-sh.x, -sh.y, -sh.z))
       const set = new Set()
@@ -272,26 +312,32 @@
     rotarBrazo(iL, [0.642, -0.766]); rotarBrazo(iR, [-0.642, -0.766])
     const nombreEsqueleto = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'UpperArm_L', 'LowerArm_L', 'Hand_L', 'UpperArm_R', 'LowerArm_R', 'Hand_R', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']
     const W = {}
-    W.Hips = posJ(idxPel); W.Chest = posJ(idxSp2); W.Spine = W.Hips.clone().lerp(W.Chest, 0.44)
-    W.Neck = posJ(idxNeck); W.Head = posJ(idxHead)
+    W.Hips = posJ(idxPel, jointWorld); W.Chest = posJ(idxSp2, jointWorld); W.Spine = W.Hips.clone().lerp(W.Chest, 0.44)
+    W.Neck = posJ(idxNeck, jointWorld); W.Head = posJ(idxHead, jointWorld)
     W.UpperArm_L = posJ(iL.up, posedWorld); W.LowerArm_L = posJ(iL.el, posedWorld); W.Hand_L = posJ(iL.wr, posedWorld)
     W.UpperArm_R = posJ(iR.up, posedWorld); W.LowerArm_R = posJ(iR.el, posedWorld); W.Hand_R = posJ(iR.wr, posedWorld)
-    W.UpperLeg_L = posJ(idxThL); W.LowerLeg_L = posJ(idxCaL); W.Foot_L = posJ(idxFtL)
-    W.UpperLeg_R = posJ(idxThR); W.LowerLeg_R = posJ(idxCaR); W.Foot_R = posJ(idxFtR)
+    W.UpperLeg_L = posJ(idxThL, jointWorld); W.LowerLeg_L = posJ(idxCaL, jointWorld); W.Foot_L = posJ(idxFtL, jointWorld)
+    W.UpperLeg_R = posJ(idxThR, jointWorld); W.LowerLeg_R = posJ(idxCaR, jointWorld); W.Foot_R = posJ(idxFtR, jointWorld)
     function mapearPeso(nombre) {
       const s = normNombre(nombre)
-      if (/Bip01_Pelvis$/.test(s)) return 'Hips'
-      if (/Bip01_Spine$|Bip01_Spine1$/.test(s)) return 'Spine'
-      if (/Bip01_Spine2$|Bip01_Spine4$/.test(s)) return 'Chest'
-      if (/Bip01_Neck1$/.test(s)) return 'Neck'
-      if (/Bip01_Head1$/.test(s)) return 'Head'
-      if (/Bip01_[LR]_Clavicle$/.test(s)) return 'Chest'
-      let m = /Bip01_([LR])_UpperArm$/.exec(s); if (m) return 'UpperArm_' + m[1]
-      m = /Bip01_([LR])_Forearm$/.exec(s); if (m) return 'LowerArm_' + m[1]
-      m = /Bip01_([LR])_(?:Hand|Wrist|Finger\w*)$/.exec(s); if (m) return 'Hand_' + m[1]
-      m = /Bip01_([LR])_Thigh$/.exec(s); if (m) return 'UpperLeg_' + m[1]
-      m = /Bip01_([LR])_Calf$/.exec(s); if (m) return 'LowerLeg_' + m[1]
-      m = /Bip01_([LR])_(?:Foot|Toe\w*)$/.exec(s); if (m) return 'Foot_' + m[1]
+      if (/Bip01_Pelvis$|^Hips$/.test(s)) return 'Hips'
+      if (/Bip01_Spine$|Bip01_Spine1$|^Spine$|^Spine1$/.test(s)) return 'Spine'
+      if (/Bip01_Spine2$|Bip01_Spine4$|^Spine2$/.test(s)) return 'Chest'
+      if (/Bip01_Neck1$|^Neck$/.test(s)) return 'Neck'
+      if (/Bip01_Head1$|^Head$|^HeadTop_End$/.test(s)) return 'Head'
+      if (/Bip01_[LR]_Clavicle$|^LeftShoulder$|^RightShoulder$/.test(s)) return 'Chest'
+      if (/Bip01_L_UpperArm$|^LeftArm$/.test(s)) return 'UpperArm_L'
+      if (/Bip01_L_Forearm$|^LeftForeArm$/.test(s)) return 'LowerArm_L'
+      if (/Bip01_L_(?:Hand|Wrist|Finger\w*)$|^LeftHand/.test(s)) return 'Hand_L'
+      if (/Bip01_R_UpperArm$|^RightArm$/.test(s)) return 'UpperArm_R'
+      if (/Bip01_R_Forearm$|^RightForeArm$/.test(s)) return 'LowerArm_R'
+      if (/Bip01_R_(?:Hand|Wrist|Finger\w*)$|^RightHand/.test(s)) return 'Hand_R'
+      if (/Bip01_L_Thigh$|^LeftUpLeg$/.test(s)) return 'UpperLeg_L'
+      if (/Bip01_L_Calf$|^LeftLeg$/.test(s)) return 'LowerLeg_L'
+      if (/Bip01_L_(?:Foot|Toe\w*)$|^LeftFoot$|^LeftToe/.test(s)) return 'Foot_L'
+      if (/Bip01_R_Thigh$|^RightUpLeg$/.test(s)) return 'UpperLeg_R'
+      if (/Bip01_R_Calf$|^RightLeg$/.test(s)) return 'LowerLeg_R'
+      if (/Bip01_R_(?:Foot|Toe\w*)$|^RightFoot$|^RightToe/.test(s)) return 'Foot_R'
       return /root/i.test(s) ? 'Hips' : 'Head'
     }
     const huesoIdx = Object.fromEntries(nombreEsqueleto.map((n, i) => [n, i]))
@@ -299,7 +345,7 @@
     const piezas = []
     for (const mesh of j.meshes) for (const pr of mesh.primitives) {
       const pos = leerAcc(j, bin, pr.attributes.POSITION), nor = pr.attributes.NORMAL !== undefined ? leerAcc(j, bin, pr.attributes.NORMAL) : null, uv = pr.attributes.TEXCOORD_0 !== undefined ? leerAcc(j, bin, pr.attributes.TEXCOORD_0) : null
-      const jo = leerAcc(j, bin, pr.attributes.JOINTS_0), we = leerAcc(j, bin, pr.attributes.WEIGHTS_0), idx = leerAcc(j, bin, pr.indices)
+      const jo = leerAcc(j, bin, pr.attributes.JOINTS_0), we = leerAcc(j, bin, pr.attributes.WEIGHTS_0), idxA = leerAcc(j, bin, pr.indices)
       const count = pos.count
       const P = new Float32Array(count * 3), N = new Float32Array(count * 3), U = uv ? new Float32Array(count * 2) : null, J = new Uint16Array(count * 4), Wt = new Float32Array(count * 4)
       for (let i = 0; i < count; i++) {
@@ -322,17 +368,15 @@
         if (!pares.length) { pares.push([1, huesoIdx.Hips]); suma = 1 }
         for (let k = 0; k < 4; k++) { const par = pares[k]; if (par) { J[i * 4 + k] = par[1]; Wt[i * 4 + k] = par[0] / suma } else { J[i * 4 + k] = huesoIdx.Hips; Wt[i * 4 + k] = 0 } }
       }
-      piezas.push({ matNombre: j.materials[pr.material]?.name || 'Mat', mat: j.materials[pr.material], P, N, U, J, Wt, ind: idx.arr })
+      piezas.push({ matNombre: j.materials[pr.material]?.name || 'Mat', mat: j.materials[pr.material], P, N, U, J, Wt, ind: idxA.arr })
     }
     let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9
     for (const z of piezas) for (let i = 0; i < z.P.length; i += 3) { minX = Math.min(minX, z.P[i]); maxX = Math.max(maxX, z.P[i]); minY = Math.min(minY, z.P[i + 1]); maxY = Math.max(maxY, z.P[i + 1]); minZ = Math.min(minZ, z.P[i + 2]); maxZ = Math.max(maxZ, z.P[i + 2]) }
     const alto = 1.85, escala = alto / (maxY - minY), cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2
     for (const z of piezas) for (let i = 0; i < z.P.length; i += 3) { z.P[i] = (z.P[i] - cx) * escala; z.P[i + 1] = (z.P[i + 1] - minY) * escala; z.P[i + 2] = (z.P[i + 2] - cz) * escala }
     for (const k of Object.keys(W)) { const v = W[k]; v.x = (v.x - cx) * escala; v.y = (v.y - minY) * escala; v.z = (v.z - cz) * escala }
-    let eyeY = 0, eyeN = 0
-    for (const z of piezas) if (/eyeball/i.test(z.matNombre)) for (let i = 1; i < z.P.length; i += 3) { eyeY += z.P[i]; eyeN++ }
-    const ojos = (eyeN ? eyeY / eyeN : W.Head.y + .1) - W.Head.y
-    piezas.sort((a, b) => (a.matNombre === 'ShrekBody' ? -1 : 0) - (b.matNombre === 'ShrekBody' ? -1 : 0))
+    const ojos = W.Head.y + .09, coronilla = alto - W.Head.y
+    piezas.sort((a, b) => b.P.length - a.P.length)
     const out = JSON.parse(JSON.stringify(tmp.json))
     const tb = tmp.bin
     const partesBin = [tb]
@@ -358,7 +402,7 @@
       const ini = bv.byteOffset || 0, ln = bv.byteLength
       const bvN = addBV(bin.slice(ini, ini + ln))
       out.images.push({ bufferView: bvN, mimeType: im.mimeType })
-      const idx = out.images.length - 1; imgsNuevas.set(si, idx); return idx
+      const idxI = out.images.length - 1; imgsNuevas.set(si, idxI); return idxI
     }
     function texturaNueva(si) {
       if (texturasNuevas.has(si)) return texturasNuevas.get(si)
@@ -383,15 +427,15 @@
       const idxArr = z.ind.length > 65535 ? new Uint32Array(z.ind) : new Uint16Array(z.ind)
       const accI = addAcc({ bufferView: addBV(new Uint8Array(idxArr.buffer), 34963), componentType: idxArr instanceof Uint32Array ? 5125 : 5123, count: idxArr.length, type: 'SCALAR' })
       out.meshes.push({ name: z.matNombre, primitives: [{ attributes: attrs, indices: accI, material: matIdx, mode: 4 }] })
-      const ni = out.nodes.length; out.nodes.push({ name: 'Shrek_' + z.matNombre, mesh: pi, skin: 0 }); nodosMalla.push(ni)
+      const ni = out.nodes.length; out.nodes.push({ name: 'Mod_' + z.matNombre, mesh: pi, skin: 0 }); nodosMalla.push(ni)
     })
-    out.skins = [{ name: 'ShrekMod_Skin', skeleton: 0, joints: Array.from({ length: 17 }, (_, i) => i), inverseBindMatrices: ibmAcc }]
+    out.skins = [{ name: 'Mod_Skin', skeleton: 0, joints: Array.from({ length: 17 }, (_, i) => i), inverseBindMatrices: ibmAcc }]
     const armN = out.nodes.length; out.nodes.push({ name: 'Armature', children: [0] })
     out.scenes = [{ name: tmp.json.asset?.extras?.title || 'Mod', nodes: [...nodosMalla, armN] }]
     for (const a of out.animations || []) a.channels = (a.channels || []).filter(c => c.target.path !== 'translation')
-    const ex = { ...(out.asset?.extras || {}) }
-    ex.realista = true; ex.ojos = ojos; ex.coronilla = alto - W.Head.y
-    if (j.asset?.extras) { ex.rigOriginal = j.asset.extras.title || 'Shrek'; ex.autorRig = j.asset.extras.author; ex.licenciaRig = j.asset.extras.license }
+    const ex = {}
+    ex.realista = true; ex.ojos = ojos; ex.coronilla = coronilla
+    if (j.asset?.extras) { ex.rigOriginal = j.asset.extras.title || ''; ex.autorRig = j.asset.extras.author; ex.licenciaRig = j.asset.extras.license }
     out.asset = { version: '2.0', generator: 'mod bogotown', extras: ex }
     delete out.extensionsUsed; delete out.extensionsRequired
     const total = largoBin, finalBin = new Uint8Array(total)
@@ -409,20 +453,21 @@
     return res.buffer
   }
   function obtenerModeloGLB(skin) {
-    if (skin !== 'shrek') return Promise.reject(Error('modelo no disponible'))
+    const def = SKINS_GLB.get(skin)
+    if (!def) return Promise.reject(Error('modelo no disponible'))
     const previo = modelosGLB.get(skin)
     if (previo) return previo.promesa
-    const entrada = { estado: 'cargando', skin }
+    const entrada = { estado: 'cargando', skin, nombre: def.nombre }
     entrada.promesa = (async () => {
       let buf = null, ultimoError = null
-      for (const url of SHREK_URLS) {
+      for (const url of def.urls) {
         try {
           const r = await fetchNativo(url)
           if (!r.ok) throw Error('HTTP ' + r.status)
           buf = await r.arrayBuffer(); break
         } catch (e) { ultimoError = e }
       }
-      if (!buf) throw Error('no se pudo descargar Shrek' + (ultimoError ? ': ' + (ultimoError.message || ultimoError) : ''))
+      if (!buf) throw Error('no se pudo descargar ' + def.nombre + (ultimoError ? ': ' + (ultimoError.message || ultimoError) : ''))
       const json = jsonDeGLB(buf)
       let bufJuego = null
       if (json && esGLBJuegoJSON(json)) bufJuego = buf
@@ -431,7 +476,7 @@
         const convertido = convertirGLBJuego(buf, plantilla)
         if (esGLBJuegoJSON(jsonDeGLB(convertido))) bufJuego = convertido
       }
-      if (!bufJuego) throw Error('no se pudo adaptar Shrek al rig del juego')
+      if (!bufJuego) throw Error('no se pudo adaptar ' + def.nombre + ' al rig del juego')
       const clave = registrarPersonaMod(bufJuego)
       Object.assign(entrada, { estado: 'listo', tipo: 'juego', clave, animacion: 'juego' })
       glbFallidos.delete(skin)
@@ -439,14 +484,14 @@
     })().catch(e => {
       entrada.estado = 'error'; entrada.error = String(e?.message || e)
       glbFallidos.add(skin)
-      console.warn('MOD: no se pudo cargar Shrek', e)
+      console.warn('MOD: no se pudo cargar ' + def.nombre, e)
       throw e
     })
     modelosGLB.set(skin, entrada)
     return entrada.promesa
   }
   function skinSyncActual() { return activoGLB || cfg.persona || '' }
-  function claveSkin(skin) { return skin === 'shrek' ? 'shrek' : PERSONA + '+' + skin }
+  function claveSkin(skin) { return SKINS_GLB.has(skin) ? skin : PERSONA + '+' + skin }
   function esSkinRemotaValida(skin) { return typeof skin === 'string' && MODELOS.includes(skin) }
 
   // ---- Sync online del modelo entre clientes con el mod ----
@@ -586,9 +631,9 @@
   function crearCustom(root, skin, id) {
     const c = { root, skin, id, tipo: '', clave: claveSkin(skin), listo: false, lastX: root.position.x, lastZ: root.position.z, lastT: performance.now(), vel: 0, nuevo: null, raiz: null, mixer: null }
     CUSTOM.set(root, c)
-    if (skin === 'shrek') {
-      c.tipo = 'shrek-pendiente'
-      obtenerModeloGLB('shrek').then(entrada => {
+    if (SKINS_GLB.has(skin)) {
+      c.tipo = 'mod-pendiente'
+      obtenerModeloGLB(skin).then(entrada => {
         if (CUSTOM.get(root) !== c) return
         const nuevo = protagonista(T, scene, { persona: entrada.clave, armasReales: id === '__local' })
         c.tipo = 'persona'; c.nuevo = nuevo
@@ -596,7 +641,7 @@
         nuevo.raiz.userData.__bogoModSkin = skin
         nuevo.raiz.name = 'ProtagonistaMod'
         nuevo.raiz.visible = false
-        nuevo.listo.then(() => { c.listo = true }).catch(e => console.warn('MOD: no se pudo cargar Shrek', e))
+        nuevo.listo.then(() => { c.listo = true }).catch(e => console.warn('MOD: no se pudo cargar ' + skin, e))
       }).catch(() => {
         if (CUSTOM.get(root) === c) { CUSTOM.delete(root); restaurarOriginal(root) }
       })
@@ -926,7 +971,7 @@
         <button type="button" class="acc sec" id="bogoAleatorio">Aleatorio</button>
       </div>
       <p class="estado" id="bogoEstadoPersona"></p>
-      <p class="nota">Shrek usa las animaciones del juego y se comparte en salas con otros usuarios del mod.</p>
+      <p class="nota">Los personajes GLB usan las animaciones del juego y se comparten en salas con otros usuarios del mod.</p>
       <p class="nota" id="bogoSyncEstado"></p>
     </section>
     <section data-panel="armas">
@@ -1063,29 +1108,30 @@
   function ponerPersona(id, silencioso) {
     if (!id) return
     selModelo.value = id
-    if (id === 'shrek') {
-      activoGLB = 'shrek'
-      cfg.persona = 'shrek'
+    if (SKINS_GLB.has(id)) {
+      const nombre = SKINS_GLB.get(id).nombre
+      activoGLB = id
+      cfg.persona = id
       guardarCfg()
-      glbFallidos.delete('shrek')
+      glbFallidos.delete(id)
       estadoPersona.style.color = '#b8ff6a'
-      estadoPersona.textContent = silencioso ? 'Cargando Shrek…' : 'Cargando Shrek (animaciones del juego)…'
-      obtenerModeloGLB('shrek').then(() => {
-        if (activoGLB !== 'shrek') return
-        estadoPersona.textContent = 'Shrek activo · animaciones del juego' + (silencioso ? '' : ' · se comparte con otros usuarios del mod')
+      estadoPersona.textContent = silencioso ? 'Cargando ' + nombre + '…' : 'Cargando ' + nombre + ' (animaciones del juego)…'
+      obtenerModeloGLB(id).then(() => {
+        if (activoGLB !== id) return
+        estadoPersona.textContent = nombre + ' activo · animaciones del juego' + (silencioso ? '' : ' · se comparte con otros usuarios del mod')
         estadoSyncUI()
       }).catch(e => {
-        if (activoGLB === 'shrek') {
+        if (activoGLB === id) {
           activoGLB = null
-          if (cfg.persona === 'shrek') { delete cfg.persona; guardarCfg() }
+          if (cfg.persona === id) { delete cfg.persona; guardarCfg() }
           estadoPersona.style.color = '#ff6a6a'
-          estadoPersona.textContent = 'No se pudo cargar Shrek: ' + (e?.message || e)
+          estadoPersona.textContent = 'No se pudo cargar ' + nombre + ': ' + (e?.message || e)
           estadoSyncUI()
         }
       })
       enviarFichaMod()
       estadoSyncUI()
-      try { actualizarPreviewPersonaje('shrek') } catch {}
+      try { actualizarPreviewPersonaje(id) } catch {}
       return
     }
     activoGLB = null
@@ -1368,9 +1414,9 @@
     if (!prevRenderer) return
     const crear = async () => {
       let persona
-      if (id === 'shrek') {
-        estadoPrev('CARGANDO SHREK...')
-        const e = await obtenerModeloGLB('shrek')
+      if (SKINS_GLB.has(id)) {
+        estadoPrev('CARGANDO ' + (SKINS_GLB.get(id).nombre || id).toUpperCase() + '...')
+        const e = await obtenerModeloGLB(id)
         if (tok !== prevToken) return
         persona = e.clave
       } else persona = personaDe(id)
