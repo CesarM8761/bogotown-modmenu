@@ -893,8 +893,9 @@
   #bogoMod .prev-estado:empty{display:none}
   #bogoMod footer{background:#020b05cc;border-top:1px solid #39ff1444;color:#5f9f75}
   #bogoMod .social{display:flex;gap:6px;margin-bottom:9px}
-  #bogoMod .social a{flex:1;text-align:center;text-decoration:none;padding:7px 4px;border:1px solid #39ff1477;border-radius:3px;background:#031508;
+  #bogoMod .social a{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;text-decoration:none;padding:7px 4px;border:1px solid #39ff1477;border-radius:3px;background:#031508;
     color:#7dffa8;font-size:10px;font-weight:900;letter-spacing:.05em;box-shadow:inset 0 0 10px #39ff1414;cursor:pointer}
+  #bogoMod .social a svg{width:14px;height:14px;flex:none;fill:currentColor}
   #bogoMod .social a:hover{background:#39ff14;color:#001a08;box-shadow:0 0 12px #39ff1488;text-decoration:none}
   @media(max-width:520px){#bogoMod{left:8px;right:8px;width:auto;max-height:calc(100dvh - 60px)}}
   `
@@ -964,9 +965,18 @@
     </section>
     <footer>
       <div class="social">
-        <a href="https://www.youtube.com/@Retro-http?sub_confirmation=1" target="_blank" rel="noopener noreferrer">YOUTUBE</a>
-        <a href="https://kick.com/retro-http" target="_blank" rel="noopener noreferrer">KICK</a>
-        <a href="https://www.tiktok.com/@retro_http" target="_blank" rel="noopener noreferrer">TIKTOK</a>
+        <a href="https://www.youtube.com/@Retro-http?sub_confirmation=1" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12l-6.2 3.6z"/></svg>
+          <span>YOUTUBE</span>
+        </a>
+        <a href="https://kick.com/retro-http" target="_blank" rel="noopener noreferrer" title="Kick" aria-label="Kick">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h6v7h2V5h5v4h4v5h-4v4h-5v-4H8v8H2V2z"/></svg>
+          <span>KICK</span>
+        </a>
+        <a href="https://www.tiktok.com/@retro_http" target="_blank" rel="noopener noreferrer" title="TikTok" aria-label="TikTok">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 2c.4 2.2 1.7 3.9 3.9 4.1v3.1c-1.4.1-2.7-.3-3.9-1.1v6.6c0 4-3.2 6.7-6.8 6.3-2.9-.3-5.2-2.6-5.5-5.5C3.9 12 6.6 9 10.3 9c.5 0 1 .1 1.5.2v3.3c-.4-.2-.9-.3-1.4-.3-1.7 0-3 1.4-3 3.1s1.3 3.1 3 3.1 3-1.3 3-3V2h3.2z"/></svg>
+          <span>TIKTOK</span>
+        </a>
       </div>
       <div>F2 o \` abre/cierra · Hecho para bogo.town usando los módulos del propio juego</div>
     </footer>
