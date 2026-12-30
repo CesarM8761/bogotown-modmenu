@@ -20,7 +20,7 @@ También puedes copiar todo el contenido de `comando.txt` y pegarlo directamente
 
 - **Personaje:** modelos del juego y **Shrek** con las animaciones del juego y sincronización en salas con otros usuarios del mod.
 - **Armas:** dar todas las armas, munición, chaleco, dinero y munición infinita; equipar desde el menú.
-- **Vehículos:** spawnear cualquier modelo del catálogo con color y placa; traer moto/bicicleta.
+- **Vehículos:** selector con todos los carros, motos y bicicletas del catálogo; carros con color y placa, y preview 3D para todos.
 - **Previews 3D** de personaje, vehículos y armas (canvas WebGL propio del menú).
 - **Tema verde retro/matrix** y botones a YouTube, Kick y TikTok.
 

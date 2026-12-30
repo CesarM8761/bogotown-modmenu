@@ -959,9 +959,6 @@
         <input type="color" id="bogoColor" value="#d8d8d5">
         <button type="button" class="acc" id="bogoSpawn" style="min-width:150px">Spawnear delante de mí</button>
       </div>
-      <div class="fila">
-        <button type="button" class="acc sec" id="bogoRide">Traer moto / bicicleta</button>
-      </div>
       <p class="estado" id="bogoEstadoCoche"></p>
       <p class="nota">Online: los demás ven el carro cuando te subes y lo manejas; un vehículo vacío spawneado solo existe en tu pantalla. Al viajar o reaparecer, los carros spawneados vuelven a su sitio.</p>
     </section>
@@ -1203,14 +1200,39 @@
     if (!clave || !(perfil[7] > 0) || modelosCoche.some(m => m.clave === clave)) continue
     modelosCoche.push({ clave, nombre: perfil[0] })
   }
+  const modelosMontura = []
+  for (const q of rides) {
+    if (!q || q.ajena || !q.obj || q.spec == null) continue
+    const clave = 'ride:' + q.spec
+    if (modelosMontura.some(m => m.clave === clave)) continue
+    const tipo = q.tipo === 'bike' ? 'Bici' : 'Moto'
+    modelosMontura.push({ clave, nombre: tipo + ' · ' + (q.modelo || 'Moto/bici'), spec: q.spec })
+  }
+  const grupoCarros = document.createElement('optgroup'); grupoCarros.label = 'Carros'
   for (const m of modelosCoche) {
     const o = document.createElement('option')
     o.value = m.clave; o.textContent = m.nombre
-    selCoche.appendChild(o)
+    grupoCarros.appendChild(o)
   }
-  if (cfg.coche && modelosCoche.some(m => m.clave === cfg.coche)) selCoche.value = cfg.coche
+  selCoche.appendChild(grupoCarros)
+  if (modelosMontura.length) {
+    const grupoMonturas = document.createElement('optgroup'); grupoMonturas.label = 'Motos y bicicletas'
+    for (const m of modelosMontura) {
+      const o = document.createElement('option')
+      o.value = m.clave; o.textContent = m.nombre
+      grupoMonturas.appendChild(o)
+    }
+    selCoche.appendChild(grupoMonturas)
+  }
+  const esClaveMontura = clave => typeof clave === 'string' && clave.startsWith('ride:')
+  const existeVehiculo = clave => modelosCoche.some(m => m.clave === clave) || modelosMontura.some(m => m.clave === clave)
+  if (cfg.coche && existeVehiculo(cfg.coche)) selCoche.value = cfg.coche
   if (cfg.color && /^#[0-9a-f]{6}$/i.test(cfg.color)) selColor.value = cfg.color
-  const refrescarPrevCoche = () => { try { actualizarPreviewCoche(selCoche.value, selCoche.selectedOptions[0]?.textContent, parseInt(selColor.value.slice(1), 16)) } catch {} }
+  selColor.disabled = esClaveMontura(selCoche.value)
+  const refrescarPrevCoche = () => {
+    selColor.disabled = esClaveMontura(selCoche.value)
+    try { actualizarPreviewCoche(selCoche.value, selCoche.selectedOptions[0]?.textContent, parseInt(selColor.value.slice(1), 16)) } catch {}
+  }
   selCoche.onchange = refrescarPrevCoche
   selColor.oninput = refrescarPrevCoche
 
@@ -1241,10 +1263,32 @@
     const otros = cars.filter(q => q !== p.seat && q.obj?.visible && !q.tomado && !q.guiado && !q.sport)
     return otros.find(q => q.real) || otros[0] || null
   }
+  let turnoRide = 0
+  function traerMontura(spec, etiqueta) {
+    const q = rides.find(r => r && !r.ajena && r.obj && r.spec === spec)
+    if (!q) { estadoCoche.style.color = '#ff8a95'; estadoCoche.textContent = 'No se encontró esa moto/bici'; return }
+    if (q === p.seat) { estadoCoche.style.color = '#b8ff6a'; estadoCoche.textContent = 'Ya vas en ' + (etiqueta || q.modelo || 'esa montura'); return }
+    const { x, z, a } = sitio([4, 6, 9, 13])
+    q.__modTurno = ++turnoRide
+    try {
+      Object.assign(q, { tomado: false, vuelco: null, px: null, pz: null, nivel: 0, ocultaCapo: false, x, z, a })
+      q.obj.visible = true
+      poseRide(q)
+      estadoCoche.style.color = '#b8ff6a'
+      estadoCoche.textContent = 'Montura traída: ' + (etiqueta || q.modelo || 'moto/bici') + ' — a unos ' + Math.round(Math.hypot(x - p.x, z - p.z)) + ' m'
+    } catch (e) {
+      estadoCoche.style.color = '#ff8a95'
+      estadoCoche.textContent = 'No se pudo traer la montura: ' + (e && e.message || e)
+    }
+  }
   panel.querySelector('#bogoSpawn').onclick = () => {
     const clave = selCoche.value
-    const color = parseInt(selColor.value.slice(1), 16)
     cfg.coche = clave; cfg.color = selColor.value; guardarCfg()
+    if (esClaveMontura(clave)) {
+      traerMontura(Number(clave.slice(5)), selCoche.selectedOptions[0]?.textContent)
+      return
+    }
+    const color = parseInt(selColor.value.slice(1), 16)
     const q = escogerCoche()
     if (!q) { estadoCoche.textContent = 'No hay ningún carro libre cerca'; estadoCoche.style.color = '#ff8a95'; return }
     const { x, z, a } = sitio([6, 9, 12, 16, 21])
@@ -1254,29 +1298,10 @@
     try { ubicarAuto(q, x, z, a) } catch {}
     q.obj.visible = true
     if (q.obj) q.obj.matrixWorldNeedsUpdate = true
-    estadoCoche.style.color = '#ffdb61'
+    estadoCoche.style.color = '#b8ff6a'
     estadoCoche.textContent = ok
       ? 'Carro spawneado: ' + selCoche.selectedOptions[0].textContent + ' (' + num + ') — a unos ' + Math.round(Math.hypot(x - p.x, z - p.z)) + ' m'
       : 'Carro movido, pero no se pudo cambiar el modelo'
-  }
-  let turnoRide = 0
-  panel.querySelector('#bogoRide').onclick = () => {
-    const lista = rides.filter(q => !q.tomado && q !== p.seat)
-    if (!lista.length) { estadoCoche.textContent = 'No hay motos ni bicis libres'; return }
-    lista.sort((a, b) => (a.__modTurno || 0) - (b.__modTurno || 0))
-    const q = lista[0]
-    const { x, z, a } = sitio([4, 6, 9, 13])
-    q.__modTurno = ++turnoRide
-    try {
-      Object.assign(q, { tomado: false, vuelco: null, px: null, pz: null, nivel: 0, ocultaCapo: false, x, z, a })
-      q.obj.visible = true
-      poseRide(q)
-      estadoCoche.style.color = '#ffdb61'
-      estadoCoche.textContent = 'Montura traída: ' + (q.modelo || 'moto/bici') + ' — a unos ' + Math.round(Math.hypot(x - p.x, z - p.z)) + ' m'
-    } catch (e) {
-      estadoCoche.style.color = '#ff8a95'
-      estadoCoche.textContent = 'No se pudo traer la montura: ' + (e && e.message || e)
-    }
   }
 
   // ---- Previews 3D (personaje, vehículo y arma) ----
@@ -1355,23 +1380,40 @@
   function actualizarPreviewCoche(clave, nombre, color) {
     prevTipo = 'vehiculo'
     limpiarPrev(); const tok = prevToken
-    const m = modelosCoche.find(x => x.clave === clave)
+    const m = modelosCoche.find(x => x.clave === clave) || modelosMontura.find(x => x.clave === clave)
     etiquetaPrev(nombre || m?.nombre || clave); estadoPrev('')
     if (!prevRenderer) return
-    let datos = null
-    try { datos = autoReal(clave, false) } catch {}
-    if (!datos || !datos.partes) { estadoPrev('SIN PREVIEW'); return }
-    const g = new T.Group()
-    const matChapa = new T.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .42, color: new T.Color(color || 0xd8d8d5) })
-    const matBajo = new T.MeshStandardMaterial({ vertexColors: true, metalness: .15, roughness: .72 })
-    const matLuna = new T.MeshStandardMaterial({ color: 0x0a2620, transparent: true, opacity: .55, roughness: .15, metalness: .25, side: T.DoubleSide })
-    for (const [k, geo] of Object.entries(datos.partes)) {
-      const mat = k === 'chapa' ? matChapa : k === 'luna' ? matLuna : matBajo
-      const malla = new T.Mesh(geo, mat); malla.frustumCulled = false; g.add(malla)
+    let g = null
+    if (esClaveMontura(clave)) {
+      const spec = Number(clave.slice(5))
+      const r = rides.find(x => x && !x.ajena && x.obj && x.spec === spec)
+      if (!r || !r.obj) { estadoPrev('SIN PREVIEW'); return }
+      try {
+        g = r.obj.clone(true)
+        g.position.set(0, 0, 0)
+        g.quaternion.identity()
+        g.scale.set(1, 1, 1)
+        g.visible = true
+        g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.visible = true } })
+      } catch (e) { g = null }
+      if (!g) { estadoPrev('SIN PREVIEW'); return }
+      g.rotation.y = .65
+    } else {
+      let datos = null
+      try { datos = autoReal(clave, false) } catch {}
+      if (!datos || !datos.partes) { estadoPrev('SIN PREVIEW'); return }
+      g = new T.Group()
+      const matChapa = new T.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .42, color: new T.Color(color || 0xd8d8d5) })
+      const matBajo = new T.MeshStandardMaterial({ vertexColors: true, metalness: .15, roughness: .72 })
+      const matLuna = new T.MeshStandardMaterial({ color: 0x0a2620, transparent: true, opacity: .55, roughness: .15, metalness: .25, side: T.DoubleSide })
+      for (const [k, geo] of Object.entries(datos.partes)) {
+        const mat = k === 'chapa' ? matChapa : k === 'luna' ? matLuna : matBajo
+        const malla = new T.Mesh(geo, mat); malla.frustumCulled = false; g.add(malla)
+      }
+      g.rotation.y = .65
     }
-    g.rotation.y = .65
     const caja = new T.Box3().setFromObject(g), tam = caja.getSize(new T.Vector3()), maxd = Math.max(tam.x, tam.y, tam.z) || 1
-    g.scale.setScalar(3.1 / maxd)
+    g.scale.multiplyScalar(3.1 / maxd)
     const caja2 = new T.Box3().setFromObject(g), c = caja2.getCenter(new T.Vector3()), r = Math.max(.5, caja2.getSize(new T.Vector3()).length() / 2)
     g.position.sub(c)
     prevScene.add(g); prevObjeto = g
@@ -1409,7 +1451,7 @@
     const slot = prevSlots[tab]
     if (slot && prevCont.parentNode !== slot) slot.replaceChildren(prevCont)
     if (tab === 'personaje') actualizarPreviewPersonaje(selModelo.value || MODELOS[0])
-    else if (tab === 'vehiculo') actualizarPreviewCoche(selCoche.value, selCoche.selectedOptions[0]?.textContent, parseInt(selColor.value.slice(1), 16))
+    else if (tab === 'vehiculo') { selColor.disabled = esClaveMontura(selCoche.value); actualizarPreviewCoche(selCoche.value, selCoche.selectedOptions[0]?.textContent, parseInt(selColor.value.slice(1), 16)) }
     else if (tab === 'arma') actualizarPreviewArma(selArma.value || ARMAS[0].id)
   }
   let prevUltimo = 0, prevErrorLog = false
