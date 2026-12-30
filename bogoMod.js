@@ -937,6 +937,8 @@
     letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:8px;text-shadow:0 0 10px #39ff14;pointer-events:none}
   #bogoMod .prev-estado:empty{display:none}
   #bogoMod footer{background:#020b05cc;border-top:1px solid #39ff1444;color:#5f9f75}
+  #bogoMod .social-banner{display:block;width:100%;height:auto;margin:0 0 8px;border:1px solid #39ff1477;border-radius:3px;
+    box-shadow:0 0 10px #39ff1422,inset 0 0 10px #000;background:#050807}
   #bogoMod .social{display:flex;gap:6px;margin-bottom:9px}
   #bogoMod .social a{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;text-decoration:none;padding:7px 4px;border:1px solid #39ff1477;border-radius:3px;background:#031508;
     color:#7dffa8;font-size:10px;font-weight:900;letter-spacing:.05em;box-shadow:inset 0 0 10px #39ff1414;cursor:pointer}
@@ -1009,6 +1011,7 @@
       <p class="nota">Online: los demás ven el carro cuando te subes y lo manejas; un vehículo vacío spawneado solo existe en tu pantalla. Al viajar o reaparecer, los carros spawneados vuelven a su sitio.</p>
     </section>
     <footer>
+      <img class="social-banner" src="https://cdn.jsdelivr.net/gh/CesarM8761/bogotown-modmenu@main/retromedia.png" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/CesarM8761/bogotown-modmenu/main/retromedia.png'" alt="RetroMedia — Kick y YouTube" loading="lazy">
       <div class="social">
         <a href="https://www.youtube.com/@Retro-http?sub_confirmation=1" target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4L15.8 12l-6.2 3.6z"/></svg>
